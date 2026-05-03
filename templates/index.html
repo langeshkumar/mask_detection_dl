@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Mask Detector</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+
+<body class="bg-slate-50 min-h-screen flex items-center justify-center p-4">
+
+    <!-- Compact Card -->
+    <div class="max-w-sm w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100">
+
+        <!-- Compact Header -->
+        <div class="bg-indigo-600 py-5 px-6 text-center text-white">
+            <div class="inline-flex items-center justify-center w-12 h-12 bg-white/20 rounded-full mb-2">
+                <i class="fa-solid fa-mask-face text-2xl"></i>
+            </div>
+            <h1 class="text-xl font-bold tracking-tight leading-tight">VisionGuard AI</h1>
+            <p class="text-indigo-100 text-xs mt-0.5">Face Mask Detection</p>
+        </div>
+
+        <div class="px-6 py-5">
+            <!-- Shorter Upload Area (h-44 instead of h-64) -->
+            <label for="imageInput"
+                class="group relative flex flex-col items-center justify-center w-full h-44 border-2 border-dashed border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-50 hover:border-indigo-400 transition-all duration-300">
+                <div id="dropzone-content" class="flex flex-col items-center justify-center py-4">
+                    <i
+                        class="fa-solid fa-cloud-arrow-up text-3xl text-slate-400 group-hover:text-indigo-500 mb-2 transition-colors"></i>
+                    <p class="text-xs text-slate-500"><span class="font-semibold text-indigo-600">Click to upload</span>
+                    </p>
+                </div>
+                <!-- Image Preview -->
+                <img id="previewImg" class="hidden absolute inset-0 w-full h-full object-cover rounded-2xl" src="">
+                <input id="imageInput" type="file" class="hidden" accept="image/*" onchange="handleFileSelect(this)" />
+            </label>
+
+            <!-- Compact Predict Button -->
+            <button onclick="uploadImage()"
+                class="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow-md transition-all active:scale-[0.97] flex items-center justify-center space-x-2 text-sm">
+                <span>Predict Now</span>
+                <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+            </button>
+
+            <!-- Result Section -->
+            <div id="resultContainer" class="hidden mt-4 text-center animate-fade-in">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 w-full">
+                    <p class="text-slate-400 text-[10px] uppercase tracking-widest font-bold">Result</p>
+                    <div id="result" class="text-lg font-black tracking-tight"></div>
+                    <div id="confidence" class="text-slate-400 text-[10px] mt-0.5 font-medium"></div>
+                </div>
+            </div>
+
+            <!-- Compact Loader -->
+            <div id="loader" class="hidden mt-4 text-center">
+                <div
+                    class="inline-block animate-spin rounded-full h-6 w-6 border-4 border-indigo-500 border-t-transparent">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function handleFileSelect(input) {
+            const preview = document.getElementById('previewImg');
+            const dropzone = document.getElementById('dropzone-content');
+
+            if (input.files && input.files[0]) {
+                preview.src = URL.createObjectURL(input.files[0]);
+                preview.classList.remove('hidden');
+                dropzone.classList.add('opacity-0');
+            }
+        }
+
+        function uploadImage() {
+            const fileInput = $('#imageInput')[0];
+            const $resultDiv = $('#result');
+            const $confidenceDiv = $('#confidence');
+            const $resultContainer = $('#resultContainer');
+            const $loader = $('#loader');
+
+            // 1. Validation
+            if (fileInput.files.length === 0) {
+                alert("Please select an image!");
+                return;
+            }
+
+            // 2. UI State (Show loader, hide results)
+            $loader.removeClass('hidden');
+            $resultContainer.addClass('hidden');
+
+            // 3. Prepare Data
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            // 4. AJAX Call
+            $.ajax({
+                url: '/predict',
+                type: 'POST',
+                data: formData,
+                contentType: false, // Required for uploading files
+                processData: false, // Required for uploading files
+                success: function (data) {
+                    $loader.addClass('hidden');
+                    $resultContainer.removeClass('hidden');
+
+                    if (data.label) {
+                        $resultDiv.text(data.label);
+
+                        // Show confidence if provided
+                        if (data.score) {
+                            $confidenceDiv.text(`Confidence: ${(data.score * 100).toFixed(1)}%`);
+                        }
+
+                        // Dynamic Styling
+                        if (data.label === "With Mask") {
+                            $resultDiv.attr('class', 'text-lg font-black tracking-tight text-emerald-600');
+                        } else {
+                            $resultDiv.attr('class', 'text-lg font-black tracking-tight text-rose-600');
+                        }
+                    }
+                },
+                error: function (xhr, status, error) {
+                    $loader.addClass('hidden');
+                    console.error("Error:", error);
+                    alert("Server Connection Error");
+                }
+            });
+        }
+    </script>
+
+    <style>
+        @keyframes fade-in {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fade-in {
+            animation: fade-in 0.3s ease-out forwards;
+        }
+    </style>
+</body>
+
+</html>
